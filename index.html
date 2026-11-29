@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Alien Pilot — le jeu de Prosper</title>
+<style>
+html,body{margin:0;height:100%;background:#050507;color:#ece6d6;font-family:-apple-system,Helvetica,Arial,sans-serif;overflow:hidden;touch-action:none}
+canvas{display:block;width:100vw;height:100vh}
+#ui{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center}
+#card{pointer-events:auto;background:rgba(14,14,19,.9);border:1px solid #2a2618;border-radius:16px;padding:26px 30px;max-width:340px}
+h1{color:#d4af37;letter-spacing:.18em;margin:0 0 6px;font-size:26px}
+p{color:#9a927f;margin:6px 0}
+button{margin-top:12px;background:linear-gradient(180deg,#f3d77a,#d4af37);border:0;border-radius:10px;padding:10px 22px;font-weight:700;font-size:16px;cursor:pointer}
+#hud{position:fixed;top:12px;left:14px;color:#f3d77a;font-weight:700;letter-spacing:.1em}
+</style></head><body>
+<canvas id="c"></canvas><div id="hud"></div>
+<div id="ui"><div id="card"><h1>ALIEN PILOT</h1><p>Pilote la soucoupe de Prosper 🛸<br>Attrape les étoiles d'or ⭐, évite les astéroïdes ☄️</p><p>Souris, doigt ou flèches ← →</p><p id="best"></p><button id="go">Décoller</button></div></div>
+<script>
+"use strict";
+const c=document.getElementById("c"),x=c.getContext("2d"),ui=document.getElementById("ui"),hud=document.getElementById("hud");
+let W,H,ship,stars,rocks,score,lives,run=false,t0=0,speed,keys={},best=0;
+try{best=+localStorage.getItem("ap_best")||0}catch(e){}
+document.getElementById("best").textContent=best?"Record : "+best:"";
+function size(){W=c.width=innerWidth*devicePixelRatio;H=c.height=innerHeight*devicePixelRatio}addEventListener("resize",size);size();
+const sky=Array.from({length:140},()=>({x:Math.random(),y:Math.random(),s:Math.random()*2+.3}));
+function start(){ship={x:W/2,y:H*.85,tx:W/2};stars=[];rocks=[];score=0;lives=3;speed=1;run=true;ui.style.display="none"}
+document.getElementById("go").onclick=start;
+addEventListener("keydown",e=>{keys[e.key]=1;if(!run&&(e.key===" "||e.key==="Enter"))start()});addEventListener("keyup",e=>keys[e.key]=0);
+addEventListener("pointermove",e=>{if(ship)ship.tx=e.clientX*devicePixelRatio});addEventListener("pointerdown",e=>{if(ship)ship.tx=e.clientX*devicePixelRatio});
+function saucer(px,py,r){x.save();x.translate(px,py);x.fillStyle="rgba(212,175,55,.25)";x.beginPath();x.ellipse(0,r*.9,r*1.4,r*.3,0,0,7);x.fill();
+x.fillStyle="#d4af37";x.beginPath();x.ellipse(0,0,r*1.5,r*.45,0,0,7);x.fill();x.fillStyle="#8fe3ff";x.beginPath();x.arc(0,-r*.2,r*.6,Math.PI,0);x.fill();
+x.fillStyle="#7fe08a";x.beginPath();x.arc(0,-r*.35,r*.25,0,7);x.fill();x.fillStyle="#111";x.font=`bold ${r*.42}px Georgia`;x.textAlign="center";x.fillText("P.A",0,r*.2);x.restore()}
+function star(px,py,r,a){x.save();x.translate(px,py);x.rotate(a);x.fillStyle="#f3d77a";x.beginPath();for(let i=0;i<10;i++){const rr=i%2?r*.45:r,an=i*Math.PI/5;x.lineTo(Math.sin(an)*rr,-Math.cos(an)*rr)}x.fill();x.restore()}
+function loop(ts){const dt=Math.min(32,ts-(t0||ts))/16;t0=ts;const u=devicePixelRatio;
+x.fillStyle="#050507";x.fillRect(0,0,W,H);x.fillStyle="rgba(236,230,214,.6)";sky.forEach(s=>{s.y+=s.s*.0008*dt*(run?speed:1);if(s.y>1)s.y=0;x.fillRect(s.x*W,s.y*H,s.s*u,s.s*u)});
+if(run){speed+=.0006*dt;if(keys.ArrowLeft)ship.tx-=14*u*dt;if(keys.ArrowRight)ship.tx+=14*u*dt;ship.tx=Math.max(30*u,Math.min(W-30*u,ship.tx));ship.x+=(ship.tx-ship.x)*.2*dt;
+if(Math.random()<.035*dt)stars.push({x:Math.random()*W,y:-20,a:0});if(Math.random()<.022*dt*speed)rocks.push({x:Math.random()*W,y:-30,r:(14+Math.random()*16)*u,v:(2+Math.random()*2)*u});
+const R=26*u;stars.forEach(s=>{s.y+=4*u*dt*speed;s.a+=.05*dt;star(s.x,s.y,14*u,s.a);if(Math.hypot(s.x-ship.x,s.y-ship.y)<R+10*u){s.dead=1;score+=10}});
+rocks.forEach(r=>{r.y+=r.v*dt*speed;x.fillStyle="#6b5a4a";x.beginPath();x.arc(r.x,r.y,r.r,0,7);x.fill();x.fillStyle="#4a3e33";x.beginPath();x.arc(r.x-r.r*.3,r.y-r.r*.2,r.r*.3,0,7);x.fill();if(Math.hypot(r.x-ship.x,r.y-ship.y)<R+r.r*.8){r.dead=1;lives--}});
+stars=stars.filter(s=>!s.dead&&s.y<H+30);rocks=rocks.filter(r=>!r.dead&&r.y<H+40);saucer(ship.x,ship.y,R);
+hud.textContent=`⭐ ${score}   ❤️ ${"♥".repeat(Math.max(lives,0))}`;
+if(lives<=0){run=false;if(score>best){best=score;try{localStorage.setItem("ap_best",best)}catch(e){}}
+document.getElementById("best").textContent=`Score : ${score} · Record : ${best}`;document.getElementById("go").textContent="Rejouer";ui.style.display="grid"}}
+else saucer(W/2,H*.3+Math.sin(ts/500)*10*u,40*u);
+requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+<noscript>Active JavaScript pour jouer.</noscript>
+</body></html>
